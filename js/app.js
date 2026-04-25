@@ -159,6 +159,13 @@ const App = {
             });
         }
         
+        const btnContinueReading = document.getElementById('btn-continue-reading');
+        if (btnContinueReading) {
+            btnContinueReading.addEventListener('click', () => {
+                this.continueLastReading();
+            });
+        }
+        
         document.getElementById('btn-upload').addEventListener('click', () => {
             this.triggerUpload();
         });
@@ -997,6 +1004,8 @@ const App = {
     
     switchView(viewName) {
         if (this.currentView === 'reader' && viewName !== 'reader') {
+            this.saveReadingSession();
+            
             Object.keys(ReaderManager.readers).forEach(id => {
                 ReaderManager.closeBook(parseInt(id));
             });
@@ -1030,6 +1039,27 @@ const App = {
         } else if (viewName === 'bookmarks') {
             this.loadBookmarks();
         }
+    },
+    
+    saveReadingSession() {
+        const session = {
+            isDualMode: ReaderManager.isDualMode,
+            activeReaderId: ReaderManager.activeReaderId,
+            readers: {}
+        };
+        
+        Object.keys(ReaderManager.readers).forEach(id => {
+            const reader = ReaderManager.readers[id];
+            if (reader.currentBook) {
+                session.readers[id] = {
+                    bookId: reader.currentBook.id,
+                    currentChapterIndex: reader.currentChapterIndex,
+                    currentPageIndex: reader.currentPageIndex
+                };
+            }
+        });
+        
+        Storage.saveReadingSession(session);
     },
     
     triggerUpload() {
@@ -1349,6 +1379,56 @@ const App = {
         
         ReaderManager.setActiveReader(readerId);
         ReaderManager.loadBook(readerId, book);
+    },
+    
+    continueLastReading() {
+        const session = Storage.getReadingSession();
+        
+        if (session && Object.keys(session.readers).length > 0) {
+            this.restoreReadingSession(session);
+            return;
+        }
+        
+        const history = Storage.getHistory();
+        if (history.length === 0) {
+            alert('暂无阅读记录，请先选择一本书开始阅读');
+            return;
+        }
+        
+        const lastRead = history[0];
+        const book = Storage.getBook(lastRead.id);
+        
+        if (!book) {
+            alert('最近阅读的书籍已不存在');
+            return;
+        }
+        
+        this.openBook(book.id);
+    },
+    
+    restoreReadingSession(session) {
+        this.switchView('reader');
+        
+        if (session.isDualMode) {
+            ReaderManager.toggleDualMode(true);
+        }
+        
+        if (session.activeReaderId) {
+            ReaderManager.setActiveReader(session.activeReaderId);
+        }
+        
+        Object.keys(session.readers).forEach(readerIdStr => {
+            const readerId = parseInt(readerIdStr);
+            const readerSession = session.readers[readerIdStr];
+            const book = Storage.getBook(readerSession.bookId);
+            
+            if (book) {
+                if (session.isDualMode) {
+                    ReaderManager.setActiveReader(readerId);
+                }
+                ReaderManager.loadBook(readerId, book);
+            }
+        });
     },
     
     openBook(bookId) {
@@ -2154,10 +2234,27 @@ const App = {
         if (!this.currentThoughtDetail) return;
         
         if (confirm('确定要删除这个想法吗？')) {
-            Storage.removeThought(this.currentThoughtDetail.bookId, this.currentThoughtDetail.id);
+            const thoughtId = this.currentThoughtDetail.id;
+            const bookId = this.currentThoughtDetail.bookId;
+            
+            this.removeThoughtMarkersFromDOM(thoughtId);
+            
+            Storage.removeThought(bookId, thoughtId);
             this.hideThoughtDetailModal();
             this.loadThoughts();
         }
+    },
+    
+    removeThoughtMarkersFromDOM(thoughtId) {
+        const thoughtElements = document.querySelectorAll(`span[data-thought-id="${thoughtId}"]`);
+        thoughtElements.forEach(element => {
+            const parent = element.parentNode;
+            const textNode = document.createTextNode(element.textContent);
+            parent.replaceChild(textNode, element);
+            if (parent) {
+                parent.normalize();
+            }
+        });
     },
     
     hideThoughtDetailModal() {
