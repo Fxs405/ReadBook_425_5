@@ -6,10 +6,37 @@ const ReaderManager = {
     currentReadingTime: 0,
     readingTimer: null,
     currentChapterModalReader: null,
+    isReadingPaused: false,
+    lastVisibleTime: null,
     
     init() {
         this.createReader(1);
         this.createReader(2);
+        this.setupVisibilityListener();
+    },
+    
+    setupVisibilityListener() {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.pauseReadingTimer();
+            } else {
+                this.resumeReadingTimer();
+            }
+        });
+    },
+    
+    pauseReadingTimer() {
+        if (this.readingTimer && !this.isReadingPaused) {
+            this.isReadingPaused = true;
+            this.lastVisibleTime = Date.now();
+        }
+    },
+    
+    resumeReadingTimer() {
+        if (this.isReadingPaused) {
+            this.isReadingPaused = false;
+            this.lastVisibleTime = null;
+        }
     },
     
     createReader(readerId) {
@@ -101,12 +128,18 @@ const ReaderManager = {
     startReadingTimer() {
         this.readingStartTime = Date.now();
         this.currentReadingTime = 0;
+        this.isReadingPaused = false;
+        this.lastVisibleTime = null;
         
         if (this.readingTimer) {
             clearInterval(this.readingTimer);
         }
         
         this.readingTimer = setInterval(() => {
+            if (this.isReadingPaused) {
+                return;
+            }
+            
             const now = Date.now();
             this.currentReadingTime += 1;
             this.updateReadingTimeDisplay();

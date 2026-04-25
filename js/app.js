@@ -159,6 +159,13 @@ const App = {
             });
         }
         
+        const btnContinueReading = document.getElementById('btn-continue-reading');
+        if (btnContinueReading) {
+            btnContinueReading.addEventListener('click', () => {
+                this.continueLastReading();
+            });
+        }
+        
         document.getElementById('btn-upload').addEventListener('click', () => {
             this.triggerUpload();
         });
@@ -1351,6 +1358,24 @@ const App = {
         ReaderManager.loadBook(readerId, book);
     },
     
+    continueLastReading() {
+        const history = Storage.getHistory();
+        if (history.length === 0) {
+            alert('暂无阅读记录，请先选择一本书开始阅读');
+            return;
+        }
+        
+        const lastRead = history[0];
+        const book = Storage.getBook(lastRead.id);
+        
+        if (!book) {
+            alert('最近阅读的书籍已不存在');
+            return;
+        }
+        
+        this.openBook(book.id);
+    },
+    
     openBook(bookId) {
         const book = Storage.getBook(bookId);
         if (!book) {
@@ -2154,10 +2179,27 @@ const App = {
         if (!this.currentThoughtDetail) return;
         
         if (confirm('确定要删除这个想法吗？')) {
-            Storage.removeThought(this.currentThoughtDetail.bookId, this.currentThoughtDetail.id);
+            const thoughtId = this.currentThoughtDetail.id;
+            const bookId = this.currentThoughtDetail.bookId;
+            
+            this.removeThoughtMarkersFromDOM(thoughtId);
+            
+            Storage.removeThought(bookId, thoughtId);
             this.hideThoughtDetailModal();
             this.loadThoughts();
         }
+    },
+    
+    removeThoughtMarkersFromDOM(thoughtId) {
+        const thoughtElements = document.querySelectorAll(`span[data-thought-id="${thoughtId}"]`);
+        thoughtElements.forEach(element => {
+            const parent = element.parentNode;
+            const textNode = document.createTextNode(element.textContent);
+            parent.replaceChild(textNode, element);
+            if (parent) {
+                parent.normalize();
+            }
+        });
     },
     
     hideThoughtDetailModal() {
