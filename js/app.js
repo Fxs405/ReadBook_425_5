@@ -1004,6 +1004,8 @@ const App = {
     
     switchView(viewName) {
         if (this.currentView === 'reader' && viewName !== 'reader') {
+            this.saveReadingSession();
+            
             Object.keys(ReaderManager.readers).forEach(id => {
                 ReaderManager.closeBook(parseInt(id));
             });
@@ -1037,6 +1039,27 @@ const App = {
         } else if (viewName === 'bookmarks') {
             this.loadBookmarks();
         }
+    },
+    
+    saveReadingSession() {
+        const session = {
+            isDualMode: ReaderManager.isDualMode,
+            activeReaderId: ReaderManager.activeReaderId,
+            readers: {}
+        };
+        
+        Object.keys(ReaderManager.readers).forEach(id => {
+            const reader = ReaderManager.readers[id];
+            if (reader.currentBook) {
+                session.readers[id] = {
+                    bookId: reader.currentBook.id,
+                    currentChapterIndex: reader.currentChapterIndex,
+                    currentPageIndex: reader.currentPageIndex
+                };
+            }
+        });
+        
+        Storage.saveReadingSession(session);
     },
     
     triggerUpload() {
@@ -1359,6 +1382,13 @@ const App = {
     },
     
     continueLastReading() {
+        const session = Storage.getReadingSession();
+        
+        if (session && Object.keys(session.readers).length > 0) {
+            this.restoreReadingSession(session);
+            return;
+        }
+        
         const history = Storage.getHistory();
         if (history.length === 0) {
             alert('暂无阅读记录，请先选择一本书开始阅读');
@@ -1374,6 +1404,31 @@ const App = {
         }
         
         this.openBook(book.id);
+    },
+    
+    restoreReadingSession(session) {
+        this.switchView('reader');
+        
+        if (session.isDualMode) {
+            ReaderManager.toggleDualMode(true);
+        }
+        
+        if (session.activeReaderId) {
+            ReaderManager.setActiveReader(session.activeReaderId);
+        }
+        
+        Object.keys(session.readers).forEach(readerIdStr => {
+            const readerId = parseInt(readerIdStr);
+            const readerSession = session.readers[readerIdStr];
+            const book = Storage.getBook(readerSession.bookId);
+            
+            if (book) {
+                if (session.isDualMode) {
+                    ReaderManager.setActiveReader(readerId);
+                }
+                ReaderManager.loadBook(readerId, book);
+            }
+        });
     },
     
     openBook(bookId) {

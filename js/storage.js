@@ -10,7 +10,8 @@ const Storage = {
         ANNOTATIONS: 'reader_annotations',
         THOUGHTS: 'reader_thoughts',
         REVIEWS: 'reader_reviews',
-        BOOKMARKS: 'reader_bookmarks'
+        BOOKMARKS: 'reader_bookmarks',
+        READING_SESSION: 'reader_reading_session'
     },
 
     get(key) {
@@ -915,5 +916,17 @@ const Storage = {
         });
 
         return books;
+    },
+
+    saveReadingSession(session) {
+        this.set(this.KEYS.READING_SESSION, session);
+    },
+
+    getReadingSession() {
+        return this.get(this.KEYS.READING_SESSION) || null;
+    },
+
+    clearReadingSession() {
+        this.remove(this.KEYS.READING_SESSION);
     }
 };
